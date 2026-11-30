@@ -33,6 +33,7 @@ Aktualizováno: 15. listopadu 2026. Aktuální vývojová větev: `vyvoj/editor-
 - [x] Flight entitlement: letenky koupené po období tabulky zaměstnavatele (nákupy od 02/2026, lety 07/2026 a 01/2027) zapsány jednotlivě s cenou, datem nákupu a kurzem ČNB (30. 11. 2026). Zdroj: e-maily agentury; čísla rezervací se neukládají.
 - [x] Flight entitlement: záložka „HR report“ ve tvaru tabulky zaměstnavatele (bloky po letech, osoby, měsíce, Tickets / Used / Remaining), tisk do PDF a CSV; paní z firmy jen potvrdí zbývající počty.
 - [x] HR report: detaily letenky (trasa, data tam a zpět, třída, čísla a časy letů z poznámky) se ukážou v bublině po najetí myší na číslo v měsíci, na mobilu po klepnutí. Tisk je bez poznámek, CSV je obsahuje pod každým rokem.
+- [x] Flight entitlement: plánované čerpání (tabulka `travel_entitlement_plans`, migrace `entitlement_plans_v1`, `sql/03_entitlement_plans.sql`, RLS jen pro rodinu). V Rules se zadá, kolik letenek kdo ještě předpokládá proletět; HR report u zbývajících letenek ukáže sloupce Planned a Available to use (= zbývá − plánováno). Opraven tisk HR reportu (volal odstraněnou funkci).
 - [ ] Flight entitlement: karta v Dokumentaci projektů na Rozcestníku.
 
 ## Zbývá před nasazením
