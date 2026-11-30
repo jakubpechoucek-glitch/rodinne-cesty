@@ -106,7 +106,8 @@
      Tickets (k dispozici = přenesený zůstatek + nové dávky roku), Used a Remaining.
      Dávky jsou za rodinu a dělí se rovným dílem mezi osoby. Nová dávka se přičte v roce svého začátku,
      dávky začínající v prvním roce nebo dříve už v prvním bloku. Letenky bez měsíce (např. zpětně uplatněné)
-     se počítají do Used a do poznámky. Zrušené a rodinou zaplacené letenky se nepočítají. */
+     se počítají do Used a do poznámky. Zrušené a rodinou zaplacené letenky se nepočítají.
+     Každý blok má i `items`: započítané letenky roku (podle měsíce a pořadí osob) pro poznámky pod tabulkou. */
   function hrReport(people, grants, tickets, today) {
     const n = people.length || 1, round = x => Math.round(x * 100) / 100;
     const ids = new Set(people.map(p => p.id));
@@ -118,7 +119,7 @@
       const y = t.status === 'summary' ? Number(t.year) : Number((t.outbound_date || '').slice(0, 4));
       if (!y) {unassigned += cnt; continue;}
       const m = t.outbound_date ? Number(t.outbound_date.slice(5, 7)) - 1 : -1;
-      usage.push({person_id: t.person_id, year: y, month: m, count: cnt});
+      usage.push({person_id: t.person_id, year: y, month: m, count: cnt, ticket: t});
     }
     const thisYear = Number(today.slice(0, 4));
     const years0 = usage.map(u => u.year);
@@ -137,7 +138,10 @@
         carry[p.id] = row.remaining;
         return row;
       });
-      blocks.push({year: y, rows, unmonthed: rows.reduce((s, r) => s + r.unmonthed, 0)});
+      const order = new Map(people.map((p, i) => [p.id, i]));
+      const items = usage.filter(u => u.year === y).sort((a, b) => a.month - b.month || order.get(a.person_id) - order.get(b.person_id))
+        .map(u => ({person_id: u.person_id, month: u.month, count: u.count, ticket: u.ticket}));
+      blocks.push({year: y, rows, items, unmonthed: rows.reduce((s, r) => s + r.unmonthed, 0)});
     }
     return {blocks, unassigned, remainingNow: people.map(p => ({person_id: p.id, name: p.display_name, remaining: carry[p.id]})),
       totalRemaining: round(people.reduce((s, p) => s + carry[p.id], 0))};

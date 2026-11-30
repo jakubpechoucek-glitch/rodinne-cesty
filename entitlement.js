@@ -374,12 +374,37 @@
     for (const b of rep.blocks) {
       rows.push(['Ticketing transactions ' + b.year], ['Name', ...MONTHS, 'Tickets', 'Used', 'Remaining']);
       for (const r of b.rows) rows.push([r.name, ...r.months.map(m => m || ''), r.tickets, r.used, r.remaining]);
+      const lines = hrItemLines(b);
+      if (lines.length) {rows.push(['Ticket notes ' + b.year]); for (const l of lines) rows.push([l.label, l.text]);}
       rows.push([]);
     }
     rows.push(['Remaining tickets as of ' + date(today())], ['Name', 'Remaining']);
     for (const r of rep.remainingNow) rows.push([r.name, r.remaining]);
     rows.push(['Total', rep.totalRemaining]);
     return rows;
+  }
+  /* Poznámky pod blokem roku: u každé letenky trasa, data, třída a poznámka. Stejné poznámky ve stejném měsíci se sloučí (např. 2 osoby na jedné rezervaci). */
+  function ticketDetail(t) {
+    const note = (t.notes || '').trim();
+    if (t.status === 'summary') return note || 'Summary record, no flight detail';
+    const back = t.return_date ? ', back ' + date(t.return_date) : '';
+    return t.from + ' → ' + t.to + ' ' + date(t.outbound_date) + back + ' (' + t.cabin + (t.status === 'booked' ? ', booked' : '') + ')' + (note ? '. ' + note : '');
+  }
+  function hrItemLines(b) {
+    const groups = [];
+    for (const it of b.items) {
+      const text = ticketDetail(it.ticket), g = groups.find(x => x.month === it.month && x.text === text);
+      if (!g) groups.push({month: it.month, text, ids: [it.person_id], n: {[it.person_id]: it.count}});
+      else {if (!g.ids.includes(it.person_id)) g.ids.push(it.person_id); g.n[it.person_id] = (g.n[it.person_id] || 0) + it.count;}
+    }
+    const cnt = g => {const v = g.ids.map(id => g.n[id]); if (v.every(x => x === 1)) return ''; return v.every(x => x === v[0]) ? ' (' + v[0] + ' tickets' + (v.length > 1 ? ' each' : '') + ')' : ' (' + v.reduce((a, b) => a + b, 0) + ' tickets)';};
+    return groups.map(g => ({label: g.ids.map(pname).join(', ') + ' – ' + (g.month >= 0 ? MONTHS[g.month] : 'no month') + cnt(g), text: g.text}));
+  }
+  function hrItemsEl(b) {
+    const lines = hrItemLines(b); if (!lines.length) return null;
+    const ul = mk('ul', 'en-hr-items');
+    for (const l of lines) {const li = document.createElement('li'); li.append(mk('b', null, l.label + ': '), document.createTextNode(l.text)); ul.append(li);}
+    return ul;
   }
   function hrBlockEl(b) {
     const t = document.createElement('table'); t.className = 'en-table en-hr';
@@ -425,7 +450,7 @@
     const rep = hrReport(), host = mk('div', 'en-print-host'); host.id = 'en-print';
     host.append(mk('h1', null, 'Home leave tickets – overview for confirmation'), mk('p', null, 'Status as of ' + date(today()) + (S.mode === 'demo' ? ' (demo data)' : '')),
       mk('h2', null, 'Remaining tickets'), confirmEl(rep), mk('p', null, 'Please confirm that the remaining tickets above match your records.'));
-    for (const b of rep.blocks) host.append(hrBlockEl(b));
+    for (const b of rep.blocks) {host.append(hrBlockEl(b)); const n = hrItemsEl(b); if (n) host.append(n);}
     for (const n of hrNotes(rep)) host.append(mk('p', 'en-fn', n));
     document.body.append(host); document.body.classList.add('en-printing');
     const done = () => {document.body.classList.remove('en-printing'); host.remove(); window.removeEventListener('afterprint', done);};
@@ -434,7 +459,7 @@
   function renderExport(box) {
     const rep = hrReport();
     box.append(mk('h3', null, 'Overview for the employer – please confirm'));
-    box.append(mk('p', 'en-note', 'Same layout as the employer\'s own table: one block per year, months of departure, Tickets (available) / Used / Remaining. Send it, and ask only for a confirmation that the remaining tickets are correct.'));
+    box.append(mk('p', 'en-note', 'Same layout as the employer\'s own table: one block per year, months of departure, Tickets (available) / Used / Remaining, with flight details of each ticket below. Send it, and ask only for a confirmation that the remaining tickets are correct.'));
     const s = mk('div', 'en-section');
     s.append(btn('Print / save as PDF', 'en-primary', printView), document.createTextNode(' '),
       btn('Download table (CSV)', '', () => download('entitlement-overview.csv', hrRows(rep))), document.createTextNode(' '),
@@ -443,7 +468,7 @@
     const conf = mk('div', 'en-section'); conf.append(mk('h3', null, 'Remaining tickets as of ' + date(today())), confirmEl(rep),
       mk('p', 'en-note', 'To confirm: the remaining tickets above match the employer\'s records.'));
     box.append(conf);
-    for (const b of rep.blocks) {const w = mk('div', 'en-section'); w.append(hrBlockEl(b)); box.append(w);}
+    for (const b of rep.blocks) {const w = mk('div', 'en-section'); w.append(hrBlockEl(b)); const n = hrItemsEl(b); if (n) w.append(n); box.append(w);}
     for (const n of hrNotes(rep)) box.append(mk('p', 'en-note', n));
   }
 
