@@ -85,5 +85,7 @@ assert.deepEqual([row(2025,'b').used,row(2025,'b').remaining],[0,4]);           
 assert.equal(row(2025,'a').months[0],1); assert.equal(row(2025,'a').months[6],1); assert.equal(row(2023,'a').months[6],1);
 assert.deepEqual([row(2026,'a').tickets,row(2026,'a').used,row(2026,'a').remaining],[3,0,3]);  // + dávka od 07/2026
 assert.equal(rep.totalRemaining,3+6+6+6);
+const it25=rep.blocks.find(b=>b.year===2025).items;                                             // poznámky: jen započítané letenky roku, po měsících
+assert.equal(it25.length,3); assert.ok(it25.every((x,i)=>i===0||x.month>=it25[i-1].month)); assert.ok(it25.every(x=>x.ticket&&x.ticket.status!=='cancelled'));
 assert.equal(C.hrReport(ppl,gr,[{person_id:'zzz',status:'flown',payment_source:'benefit',outbound_date:'2025-01-10'}],'2026-11-18').unassigned,1);
 console.log('OK: všechny testy prošly');

@@ -29,8 +29,10 @@ Aktualizováno: 15. listopadu 2026. Aktuální vývojová větev: `vyvoj/editor-
 - [x] Záložka „Flight entitlement“ (anglicky), **jen demo** (`?demo#entitlement`): Summary (zbývá celé rodině), Tickets, Rules, Export (CSV + tisk); nárok je společná zásoba, ne po osobách. Výpočty v `entitlement-calc.js` s testy (`node tests/entitlement-calc.test.js`). Zadání v `docs/FLIGHT_ENTITLEMENT.md`.
 - [x] Flight entitlement: migrace `flight_entitlement_schema_v1` aplikována (4 tabulky: `travel_entitlement_grants`, `travel_entitlement_limits`, `travel_fx_rates`, `travel_tickets`). RLS jen pro členy rodiny (`je_clen()`), `anon` nemá práva. Ověřeno v databázi: omezující pravidla odmítají neúplná data, nečlen rodiny vidí 0 řádků a nic nezapíše, `anon` je odmítnut.
 - [x] Flight entitlement: živý režim napojen na Supabase (čtení, přidání, úprava, smazání). Kurz ČNB (PHP, EUR, USD, GBP) se při uložení letenky načte stávající funkcí `fin_kurzy_cnb` a uloží; jde zadat i ručně. Otestováno v prohlížeči s napodobeným klientem databáze; **zbývá ověřit v přihlášeném prohlížeči s opravdovou databází (mobil i desktop).**
-- [x] Flight entitlement: historie z tabulky zaměstnavatele zapsána do databáze po měsících (souhrnné záznamy bez dat letu a cen); zbývá doplnit lety od 2026.
+- [x] Flight entitlement: historie z tabulky zaměstnavatele zapsána do databáze po měsících (souhrnné záznamy bez dat letu a cen).
+- [x] Flight entitlement: letenky koupené po období tabulky zaměstnavatele (nákupy od 02/2026, lety 07/2026 a 01/2027) zapsány jednotlivě s cenou, datem nákupu a kurzem ČNB (30. 11. 2026). Zdroj: e-maily agentury; čísla rezervací se neukládají.
 - [x] Flight entitlement: záložka „HR report“ ve tvaru tabulky zaměstnavatele (bloky po letech, osoby, měsíce, Tickets / Used / Remaining), tisk do PDF a CSV; paní z firmy jen potvrdí zbývající počty.
+- [x] HR report: pod každým rokem poznámky k letenkám (trasa, data tam a zpět, třída a poznámka letenky, např. čísla a časy letů); stejné poznámky ve stejném měsíci se sloučí. I v tisku a CSV.
 - [ ] Flight entitlement: karta v Dokumentaci projektů na Rozcestníku.
 
 ## Zbývá před nasazením
