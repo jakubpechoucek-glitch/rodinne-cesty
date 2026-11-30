@@ -496,7 +496,7 @@
     const rep = hrReport(), host = mk('div', 'en-print-host'); host.id = 'en-print';
     host.append(mk('h1', null, 'Home leave tickets – overview for confirmation'), mk('p', null, 'Status as of ' + date(today()) + (S.mode === 'demo' ? ' (demo data)' : '')),
       mk('h2', null, 'Remaining tickets'), confirmEl(rep), mk('p', null, 'Please confirm that the remaining tickets above match your records.'));
-    for (const b of rep.blocks) host.append(hrBlockEl(b));
+    for (const b of rep.blocks) {host.append(hrBlockEl(b)); const n = hrItemsEl(b); if (n) host.append(n);}
     for (const n of hrNotes(rep)) host.append(mk('p', 'en-fn', n));
     document.body.append(host); document.body.classList.add('en-printing');
     const done = () => {document.body.classList.remove('en-printing'); host.remove(); window.removeEventListener('afterprint', done);};
