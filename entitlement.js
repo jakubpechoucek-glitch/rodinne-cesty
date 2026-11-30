@@ -38,7 +38,7 @@
     for (const p of ids) t(p, '2024-01-10', '2024-01-28', '2023-11-20', 'MNL', 'PRG', 'economy', 'benefit', 58000, 'PHP', 0, 'flown');
     for (const p of ['a', 'b']) t(p, '2024-07-05', '2024-07-30', '2024-04-02', 'MNL', 'PRG', 'economy', 'benefit', 61000, 'PHP', 0, 'flown');
     t('c', '2025-04-10', '2025-04-20', '2025-02-15', 'LHR', 'PRG', 'economy', 'benefit', 150, 'EUR', 0, 'flown', 'Flight from the city where this person studies');
-    t('a', '2025-07-04', '2025-08-01', '2025-04-20', 'MNL', 'PRG', 'business', 'benefit', 64000, 'PHP', 52000, 'flown', 'Business class: surcharge counts towards the limit');
+    t('a', '2025-07-04', '2025-08-01', '2025-04-20', 'MNL', 'PRG', 'business', 'benefit', 64000, 'PHP', 52000, 'flown', 'XY101 4 Jul 21:30–05:10+1, XY202 5 Jul 07:00–09:30 (business); XY203 1 Aug 10:00–12:40, XY102 1 Aug 14:20–06:00+1 (economy). Business class: surcharge counts towards the limit');
     for (const p of ['b', 'd']) t(p, '2025-07-04', '2025-08-01', '2025-04-20', 'MNL', 'PRG', 'economy', 'benefit', 63000, 'PHP', 0, 'flown');
     t('d', '2026-03-12', '2026-03-30', '2026-01-20', 'MNL', 'PRG', 'economy', 'benefit', 59000, 'PHP', 0, 'cancelled', 'Cancelled, not counted');
     for (const p of ['a', 'b']) t(p, '2026-08-01', '2026-08-25', '2026-06-15', 'MNL', 'PRG', 'economy', 'benefit', 72000, 'PHP', 0, 'booked');
@@ -400,13 +400,53 @@
     const cnt = g => {const v = g.ids.map(id => g.n[id]); if (v.every(x => x === 1)) return ''; return v.every(x => x === v[0]) ? ' (' + v[0] + ' tickets' + (v.length > 1 ? ' each' : '') + ')' : ' (' + v.reduce((a, b) => a + b, 0) + ' tickets)';};
     return groups.map(g => ({label: g.ids.map(pname).join(', ') + ' – ' + (g.month >= 0 ? MONTHS[g.month] : 'no month') + cnt(g), text: g.text}));
   }
-  function hrItemsEl(b) {
-    const lines = hrItemLines(b); if (!lines.length) return null;
-    const ul = mk('ul', 'en-hr-items');
-    for (const l of lines) {const li = document.createElement('li'); li.append(mk('b', null, l.label + ': '), document.createTextNode(l.text)); ul.append(li);}
-    return ul;
+  /* Bublina s detaily letenek: jedna plovoucí nad stránkou (tabulka se posouvá, takže by se v buňce ořízla).
+     Ukáže se po najetí myší nebo zaměření klávesnicí, na dotykovém displeji po klepnutí. */
+  let tipEl = null, tipFor = null, tipAt = 0;
+  function tipLines(text) {return text.split(/;\s+|\.\s+(?=[A-Z0-9])|,\s+(?=[A-Z][A-Z0-9]\s?\d{1,4}\s)/).map(x => x.replace(/\.$/, '').trim()).filter(Boolean);}
+  function tipContent(title, items) {
+    const box = document.createDocumentFragment();
+    box.append(mk('div', 'en-tip-h', title));
+    for (const it of items) {
+      const t = it.ticket, card = mk('div', 'en-tip-card');
+      if (t.status === 'summary') card.append(mk('div', 'en-tip-route', it.count + ' ticket' + (it.count === 1 ? '' : 's') + ' · summary record'));
+      else {
+        const r = mk('div', 'en-tip-route'); r.append(mk('b', null, t.from + ' → ' + t.to), document.createTextNode(' ' + date(t.outbound_date) + (t.return_date ? ' – ' + date(t.return_date) : '')));
+        const chips = mk('div', 'en-chips'); chips.append(mk('span', 'en-chip', t.cabin)); if (t.status === 'booked') chips.append(mk('span', 'en-chip en-chip-booked', 'booked'));
+        card.append(r, chips);
+      }
+      for (const line of tipLines(t.notes || '')) {
+        const m = /^([A-Z][A-Z0-9]\s?\d{1,4})\s+(\d.*)$/.exec(line);
+        if (m) {const f = mk('div', 'en-tip-fl'); f.append(mk('span', 'en-tip-no', m[1]), document.createTextNode(m[2])); card.append(f);}
+        else card.append(mk('div', 'en-tip-txt', line));
+      }
+      box.append(card);
+    }
+    return box;
   }
-  function hrBlockEl(b) {
+  function hideTip() {if (tipEl) tipEl.hidden = true; tipFor = null;}
+  function showTip(cell) {
+    if (!tipEl) {tipEl = mk('div', 'en-tip'); tipEl.setAttribute('role', 'tooltip'); tipEl.id = 'en-tip'; document.body.append(tipEl);
+      window.addEventListener('scroll', () => {if (tipFor && !tipEl.hidden) placeTip(tipFor);}, true); window.addEventListener('resize', hideTip); document.addEventListener('keydown', e => {if (e.key === 'Escape') hideTip();});
+      document.addEventListener('click', e => {if (tipFor && !tipFor.contains(e.target) && !tipEl.contains(e.target)) hideTip();});}
+    if (tipFor !== cell || tipEl.hidden) tipAt = Date.now();
+    tipEl.textContent = ''; tipEl.append(cell._tip()); tipEl.hidden = false; tipFor = cell; placeTip(cell);
+  }
+  function placeTip(cell) {
+    const r = cell.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, vw - w - 8));
+    const top = r.bottom + 8 + h <= vh - 8 ? r.bottom + 8 : Math.max(8, r.top - h - 8);
+    tipEl.style.left = left + 'px'; tipEl.style.top = top + 'px';
+  }
+  function withTip(td, title, items) {
+    if (!items.length) return;
+    td.classList.add('en-hr-tip'); td.tabIndex = 0; td.setAttribute('aria-describedby', 'en-tip');
+    td._tip = () => tipContent(title, items);
+    td.addEventListener('pointerenter', e => {if (e.pointerType === 'mouse') showTip(td);}); td.addEventListener('pointerleave', e => {if (e.pointerType === 'mouse') hideTip();});
+    td.addEventListener('focus', () => showTip(td)); td.addEventListener('blur', hideTip);
+    td.addEventListener('click', e => {e.stopPropagation(); tipFor === td && !tipEl.hidden && Date.now() - tipAt > 500 ? hideTip() : showTip(td);});  // klepnutí vyvolá i najetí a zaměření; zavře až další klepnutí
+  }
+  function hrBlockEl(b, tips) {
     const t = document.createElement('table'); t.className = 'en-table en-hr';
     const cap = document.createElement('caption'); cap.textContent = 'Ticketing transactions ' + b.year; t.append(cap);
     const head = document.createElement('tr');
@@ -415,8 +455,14 @@
     for (const r of b.rows) {
       const tr = document.createElement('tr');
       tr.append(Object.assign(document.createElement('td'), {textContent: r.name, className: 'en-hr-name'}));
-      for (const m of r.months) tr.append(Object.assign(document.createElement('td'), {textContent: m || '', className: 'en-hr-m'}));
-      tr.append(Object.assign(document.createElement('td'), {textContent: r.tickets, className: 'en-hr-n'}), Object.assign(document.createElement('td'), {textContent: r.used, className: 'en-hr-n'}),
+      const mine = tips ? b.items.filter(it => it.person_id === r.person_id) : [];
+      r.months.forEach((m, i) => {
+        const td = Object.assign(document.createElement('td'), {textContent: m || '', className: 'en-hr-m'}); tr.append(td);
+        if (tips) withTip(td, r.name + ' · ' + MONTHS[i] + ' ' + b.year, mine.filter(it => it.month === i));
+      });
+      const usedTd = Object.assign(document.createElement('td'), {textContent: r.used, className: 'en-hr-n'});
+      if (tips) withTip(usedTd, r.name + ' · ' + b.year + ' · without a month', mine.filter(it => it.month < 0));
+      tr.append(Object.assign(document.createElement('td'), {textContent: r.tickets, className: 'en-hr-n'}), usedTd,
         Object.assign(document.createElement('td'), {textContent: r.remaining, className: 'en-hr-n en-hr-rem ' + (r.remaining <= 0 ? 'en-r0' : r.remaining <= 1 ? 'en-r1' : 'en-r2')}));
       t.append(tr);
     }
@@ -450,7 +496,7 @@
     const rep = hrReport(), host = mk('div', 'en-print-host'); host.id = 'en-print';
     host.append(mk('h1', null, 'Home leave tickets – overview for confirmation'), mk('p', null, 'Status as of ' + date(today()) + (S.mode === 'demo' ? ' (demo data)' : '')),
       mk('h2', null, 'Remaining tickets'), confirmEl(rep), mk('p', null, 'Please confirm that the remaining tickets above match your records.'));
-    for (const b of rep.blocks) {host.append(hrBlockEl(b)); const n = hrItemsEl(b); if (n) host.append(n);}
+    for (const b of rep.blocks) host.append(hrBlockEl(b));
     for (const n of hrNotes(rep)) host.append(mk('p', 'en-fn', n));
     document.body.append(host); document.body.classList.add('en-printing');
     const done = () => {document.body.classList.remove('en-printing'); host.remove(); window.removeEventListener('afterprint', done);};
@@ -459,7 +505,7 @@
   function renderExport(box) {
     const rep = hrReport();
     box.append(mk('h3', null, 'Overview for the employer – please confirm'));
-    box.append(mk('p', 'en-note', 'Same layout as the employer\'s own table: one block per year, months of departure, Tickets (available) / Used / Remaining, with flight details of each ticket below. Send it, and ask only for a confirmation that the remaining tickets are correct.'));
+    box.append(mk('p', 'en-note', 'Same layout as the employer\'s own table: one block per year, months of departure, Tickets (available) / Used / Remaining. Point at a number to see the flights of that ticket. Send it, and ask only for a confirmation that the remaining tickets are correct.'));
     const s = mk('div', 'en-section');
     s.append(btn('Print / save as PDF', 'en-primary', printView), document.createTextNode(' '),
       btn('Download table (CSV)', '', () => download('entitlement-overview.csv', hrRows(rep))), document.createTextNode(' '),
@@ -468,13 +514,13 @@
     const conf = mk('div', 'en-section'); conf.append(mk('h3', null, 'Remaining tickets as of ' + date(today())), confirmEl(rep),
       mk('p', 'en-note', 'To confirm: the remaining tickets above match the employer\'s records.'));
     box.append(conf);
-    for (const b of rep.blocks) {const w = mk('div', 'en-section'); w.append(hrBlockEl(b)); const n = hrItemsEl(b); if (n) w.append(n); box.append(w);}
+    for (const b of rep.blocks) {const w = mk('div', 'en-section'); w.append(hrBlockEl(b, true)); box.append(w);}
     for (const n of hrNotes(rep)) box.append(mk('p', 'en-note', n));
   }
 
   /* ---------- kostra ---------- */
   function render() {
-    const body = S.root.querySelector('.en-body'); body.textContent = '';
+    const body = S.root.querySelector('.en-body'); body.textContent = ''; hideTip();
     S.root.querySelectorAll('.en-sub button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sub === S.sub)));
     ({summary: renderSummary, tickets: renderTickets, rules: renderRules, export: renderExport}[S.sub])(body);
   }
