@@ -25,8 +25,8 @@ Záložka a export jsou **anglicky** (názvy, popisky, tlačítka, export). Zbyt
 |---|---|
 | Jedna jednotka nároku = **jedna zpáteční letenka pro 1 osobu** | potvrzeno |
 | Nárok se sleduje jako **jedna společná zásoba rodiny**. Vzniká po 4 osobách, ale kdo letenku čerpal, je jen doplňující údaj | rozhodnuto 18. 11. |
-| Nárok je vázán na **období smlouvy** (od 07/2018). Základní počet vychází zhruba na 2 letenky na osobu a rok smlouvy | z tabulky, ověřit (otázka 1) |
-| Při prodloužení smlouvy se **přidá další dávka** letenek (dodatečný grant). Smlouva je nyní prodloužena do 06/2028, přibývají **2 letenky na osobu** | potvrzeno |
+| Nárok je vázán na **období smlouvy** (od 07/2018): **2 zpáteční letenky na osobu a rok smlouvy** (červenec–červen), tj. 8 za rodinu ročně | potvrzeno 30. 11. 2026 |
+| Při prodloužení smlouvy přibývá nárok za každý další rok smlouvy. Smlouva je nyní prodloužena do 06/2028; v databázi je **jedna dávka na každý rok smlouvy** (8 letenek), aby HR report přičetl nárok ve správném roce | potvrzeno |
 | Nárok je na zpáteční lety mezi místem bydliště a Českem; zaměstnavatel i bydliště používají měnu PHP | potvrzeno |
 | Nevyčerpaný nárok se přenáší, zůstatek rodiny = všechny dávky − čerpáno | z tabulky |
 | Část starších letenek se uplatnila **zpětně jednou dávkou** (období covidu), takže pro rané roky existuje jen součet, ne jednotlivé lety | z tabulky |
@@ -90,7 +90,7 @@ Stejné jako zbytek aplikace: statická stránka (HTML, CSS, vanilla JS) na GitH
 
 ## 7. Rozhodnuto
 
-- Smlouva je prodloužena do 06/2028, přibývají 2 letenky na osobu (nová dávka). Datum začátku doplní zadavatel.
+- Smlouva je prodloužena do 06/2028. Každý rok smlouvy (07–06) přidává 2 letenky na osobu, tedy dávky 07/2026–06/2027 a 07/2027–06/2028 po 8 letenkách.
 - Nárok je společná zásoba rodiny, převody mezi osobami se proto neevidují. Osoba je u letenky jen informace o cestujícím.
 - Zobrazovací měny: **PHP** (hlavní) a **CZK** (limit). Originální měna z faktury zůstává uložená.
 - Kurz: denní kurz ČNB (PHP, EUR, USD, GBP ověřeně dostupné) se při uložení letenky načte stávající databázovou funkcí `fin_kurzy_cnb` a uloží do `travel_fx_rates`; lze zadat i ručně.
@@ -102,7 +102,6 @@ Stejné jako zbytek aplikace: statická stránka (HTML, CSS, vanilla JS) na GitH
 ## Otevřené (drobné)
 
 - Doplatek se strhává ve mzdě v PHP. Přepočítat CZK→PHP kurzem v den nákupu, nebo v den srážky? Zatím: den nákupu, lze změnit.
-- Datum začátku nové dávky (2 letenky na osobu) a její platnost.
 
 ## 8. Postup
 
