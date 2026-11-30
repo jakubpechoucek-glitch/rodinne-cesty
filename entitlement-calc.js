@@ -108,7 +108,8 @@
      dávky začínající v prvním roce nebo dříve už v prvním bloku. Letenky bez měsíce (např. zpětně uplatněné)
      se počítají do Used a do poznámky. Zrušené a rodinou zaplacené letenky se nepočítají.
      Každý blok má i `items`: započítané letenky roku (podle měsíce a pořadí osob) pro poznámky pod tabulkou. */
-  function hrReport(people, grants, tickets, today) {
+  /* plans = [{person_id, tickets}] – předpokládané budoucí čerpání (nečerpá nárok); u osob přidá Planned a Available = Remaining − Planned. */
+  function hrReport(people, grants, tickets, today, plans) {
     const n = people.length || 1, round = x => Math.round(x * 100) / 100;
     const ids = new Set(people.map(p => p.id));
     const usage = [];
@@ -143,8 +144,11 @@
         .map(u => ({person_id: u.person_id, month: u.month, count: u.count, ticket: u.ticket}));
       blocks.push({year: y, rows, items, unmonthed: rows.reduce((s, r) => s + r.unmonthed, 0)});
     }
-    return {blocks, unassigned, remainingNow: people.map(p => ({person_id: p.id, name: p.display_name, remaining: carry[p.id]})),
-      totalRemaining: round(people.reduce((s, p) => s + carry[p.id], 0))};
+    const planned = {}; for (const pl of plans || []) planned[pl.person_id] = (planned[pl.person_id] || 0) + Number(pl.tickets || 0);
+    const remainingNow = people.map(p => ({person_id: p.id, name: p.display_name, remaining: carry[p.id], planned: planned[p.id] || 0,
+      available: round(carry[p.id] - (planned[p.id] || 0))}));
+    const sum = k => round(remainingNow.reduce((s, r) => s + r[k], 0));
+    return {blocks, unassigned, remainingNow, totalRemaining: sum('remaining'), totalPlanned: sum('planned'), totalAvailable: sum('available')};
   }
 
   /* Součty srážek ze mzdy (jen letenky z benefitu nad limitem, bez zrušených). */

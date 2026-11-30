@@ -7,7 +7,7 @@
   const C = window.EntitlementCalc;
   const DEMO = new URLSearchParams(location.search).has('demo') || location.protocol === 'file:';
   if (!C || !window.RodinneCestyFlights) return;
-  const S = {people: [], grants: [], limits: [], rates: [], tickets: [], root: null, sub: 'summary', editing: '',
+  const S = {people: [], grants: [], limits: [], rates: [], tickets: [], plans: [], root: null, sub: 'summary', editing: '',
     filters: {q: '', person: '', year: '', source: '', level: ''}, busy: false, mode: 'demo', db: null, started: false};
   const mk = (tag, cls, text) => {const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n;};
   const num = new Intl.NumberFormat('en-US', {maximumFractionDigits: 0});
@@ -46,7 +46,8 @@
     const rates = [];
     for (const [d, php, eur, usd, gbp] of [['2023-01-01', 0.40, 24.0, 22.0, 27.5], ['2024-01-01', 0.41, 24.8, 22.8, 28.5], ['2025-01-01', 0.40, 25.0, 23.9, 29.5], ['2026-01-01', 0.39, 24.5, 21.0, 28.0]])
       rates.push({date: d, currency: 'PHP', czk_per_unit: php}, {date: d, currency: 'EUR', czk_per_unit: eur}, {date: d, currency: 'USD', czk_per_unit: usd}, {date: d, currency: 'GBP', czk_per_unit: gbp});
-    return {people, grants, tickets, rates, limits: [{id: 'l1', valid_from: '2018-01-01', valid_to: '2026-12-31', amount: 38000, currency: 'CZK'}, {id: 'l2', valid_from: '2027-01-01', valid_to: null, amount: 42000, currency: 'CZK'}]};
+    const plans = ['a', 'b', 'c'].map(p => ({id: 'p-' + p, person_id: p, tickets: 2, label: 'Contract year Jul 2027 – Jun 2028'}));
+    return {people, grants, tickets, rates, plans, limits: [{id: 'l1', valid_from: '2018-01-01', valid_to: '2026-12-31', amount: 38000, currency: 'CZK'}, {id: 'l2', valid_from: '2027-01-01', valid_to: null, amount: 42000, currency: 'CZK'}]};
   }
 
   /* ---------- úložiště: demo (paměť) a živé (Supabase) ---------- */
@@ -64,13 +65,14 @@
   const store = {
     async load() {
       if (S.mode === 'demo') return;
-      const [people, grants, limits, rates, tickets] = await Promise.all(['travel_people', 'travel_entitlement_grants', 'travel_entitlement_limits', 'travel_fx_rates', 'travel_tickets']
+      const [people, grants, limits, rates, tickets, plans] = await Promise.all(['travel_people', 'travel_entitlement_grants', 'travel_entitlement_limits', 'travel_fx_rates', 'travel_tickets', 'travel_entitlement_plans']
         .map(t => S.db.from(t).select('*')));
       S.people = must(people).map(p => ({id: p.id, display_name: p.display_name}));
       S.grants = must(grants).map(g => ({id: g.id, valid_from: g.valid_from, valid_to: g.valid_to, tickets: Number(g.tickets), reason: g.reason, source_note: g.source_note || ''}));
       S.limits = must(limits).map(l => ({id: l.id, valid_from: l.valid_from, valid_to: l.valid_to, amount: Number(l.amount), currency: l.currency}));
       S.rates = must(rates).map(r => ({date: r.rate_date, currency: r.currency, czk_per_unit: Number(r.czk_per_unit), source: r.source}));
       S.tickets = must(tickets).map(ticketIn);
+      S.plans = must(plans).map(p => ({id: p.id, person_id: p.person_id, tickets: Number(p.tickets), label: p.label || ''}));
     },
     async saveTicket(v) {
       if (S.mode === 'demo') {if (!v.id) {v.id = uid(); S.tickets.push(v);} else S.tickets[S.tickets.findIndex(x => x.id === v.id)] = v; return;}
@@ -83,6 +85,8 @@
     },
     async addGrant(g) {if (S.mode === 'demo') {S.grants.push({id: uid(), ...g}); return;} must(await S.db.from('travel_entitlement_grants').insert(g)); await this.load();},
     async deleteGrant(id) {if (S.mode === 'demo') {S.grants.splice(S.grants.findIndex(x => x.id === id), 1); return;} must(await S.db.from('travel_entitlement_grants').delete().eq('id', id)); await this.load();},
+    async addPlan(p) {if (S.mode === 'demo') {S.plans.push({id: uid(), ...p}); return;} must(await S.db.from('travel_entitlement_plans').insert(p)); await this.load();},
+    async deletePlan(id) {if (S.mode === 'demo') {S.plans.splice(S.plans.findIndex(x => x.id === id), 1); return;} must(await S.db.from('travel_entitlement_plans').delete().eq('id', id)); await this.load();},
     async addLimit(l) {if (S.mode === 'demo') {S.limits.push({id: uid(), ...l}); return;} must(await S.db.from('travel_entitlement_limits').insert(l)); await this.load();},
     async deleteLimit(id) {if (S.mode === 'demo') {S.limits.splice(S.limits.findIndex(x => x.id === id), 1); return;} must(await S.db.from('travel_entitlement_limits').delete().eq('id', id)); await this.load();},
     async addRate(r) {
@@ -338,6 +342,19 @@
       c => {if (!c.from.value || !c.to.value || !(Number(c.n.value) >= 1)) return 'Period and number of tickets are required.'; if (c.to.value < c.from.value) return 'Valid to is before valid from.';
         const row = {valid_from: c.from.value, valid_to: c.to.value, tickets: Number(c.n.value), reason: c.r.value, source_note: c.o.value.trim()}; return async () => {await store.addGrant(row); return '';};}, 'Add grant'));
     box.append(sec);
+    // plánované čerpání
+    sec = mk('div', 'en-section'); sec.append(mk('h3', null, 'Planned use (assumption)'));
+    sec.append(mk('p', 'en-note', 'Tickets a person still expects to use, e.g. 2 for the next contract year. They do not use the entitlement; the HR report shows them as Planned and Available to use = Remaining − Planned.'));
+    const pt = mk('table', 'en-table'); pt.innerHTML = '<tr><th>Person</th><th>Tickets</th><th>Note</th><th></th></tr>';
+    for (const p of S.plans.slice().sort((a, b) => S.people.findIndex(x => x.id === a.person_id) - S.people.findIndex(x => x.id === b.person_id))) {
+      const tr = document.createElement('tr');
+      for (const v of [pname(p.person_id), p.tickets, p.label]) tr.append(Object.assign(document.createElement('td'), {textContent: v}));
+      const td = document.createElement('td'); td.append(btn('Delete', 'en-danger', () => {if (confirm('Delete this planned use?')) perform(async () => {await store.deletePlan(p.id); return '';}, 'Deleted.');})); tr.append(td); pt.append(tr);
+    }
+    sec.append(pt, simpleForm([['p', 'Person', select(S.people.map(x => [x.id, x.display_name]), (S.people[0] || {}).id)], ['n', 'Tickets', input('number', 2, {min: 1, step: 1})], ['o', 'Note', input('text', '', {maxLength: 120})]],
+      c => {if (!c.p.value || !(Number(c.n.value) >= 1)) return 'Person and number of tickets are required.';
+        const row = {person_id: c.p.value, tickets: Number(c.n.value), label: c.o.value.trim()}; return async () => {await store.addPlan(row); return '';};}, 'Add planned use'));
+    box.append(sec);
     // rates
     sec = mk('div', 'en-section'); sec.append(mk('h3', null, 'Exchange rates (CZK per 1 unit)'));
     sec.append(mk('p', 'en-note', S.mode === 'demo' ? 'Demo rates are made up.' : 'Rates come from the Czech National Bank (daily rate of the ticket purchase date) and are fetched automatically when you save a ticket. You can also enter a rate manually.'));
@@ -368,7 +385,7 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
   /* Přehled pro zaměstnavatele ve tvaru jeho tabulky: bloky po letech, osoby, měsíce, Tickets / Used / Remaining. */
-  const hrReport = () => C.hrReport(S.people, S.grants, S.tickets, today());
+  const hrReport = () => C.hrReport(S.people, S.grants, S.tickets, today(), S.plans);
   function hrRows(rep) {
     const rows = [];
     for (const b of rep.blocks) {
@@ -378,9 +395,9 @@
       if (lines.length) {rows.push(['Ticket notes ' + b.year]); for (const l of lines) rows.push([l.label, l.text]);}
       rows.push([]);
     }
-    rows.push(['Remaining tickets as of ' + date(today())], ['Name', 'Remaining']);
-    for (const r of rep.remainingNow) rows.push([r.name, r.remaining]);
-    rows.push(['Total', rep.totalRemaining]);
+    rows.push(['Remaining tickets as of ' + date(today())], ['Name', 'Remaining', 'Planned', 'Available to use']);
+    for (const r of rep.remainingNow) rows.push([r.name, r.remaining, r.planned, r.available]);
+    rows.push(['Total', rep.totalRemaining, rep.totalPlanned, rep.totalAvailable]);
     return rows;
   }
   /* Poznámky pod blokem roku: u každé letenky trasa, data, třída a poznámka. Stejné poznámky ve stejném měsíci se sloučí (např. 2 osoby na jedné rezervaci). */
@@ -482,9 +499,17 @@
   }
   function confirmEl(rep) {
     const t = document.createElement('table'); t.className = 'en-table en-confirm';
-    const head = document.createElement('tr'); for (const h of ['Name', 'Remaining tickets']) head.append(Object.assign(document.createElement('th'), {textContent: h})); t.append(head);
-    for (const r of rep.remainingNow) {const tr = document.createElement('tr'); tr.append(Object.assign(document.createElement('td'), {textContent: r.name}), Object.assign(document.createElement('td'), {textContent: r.remaining, className: 'en-hr-n'})); t.append(tr);}
-    const tr = document.createElement('tr'); tr.className = 'en-total'; tr.append(Object.assign(document.createElement('td'), {textContent: 'Total'}), Object.assign(document.createElement('td'), {textContent: rep.totalRemaining, className: 'en-hr-n'})); t.append(tr);
+    /* Remaining = zbývá podle čerpání; Planned = předpoklad dalšího čerpání (Rules); Available = zatím nevyužité a nenaplánované. */
+    const head = document.createElement('tr'); for (const h of ['Name', 'Remaining tickets', 'Planned', 'Available to use']) head.append(Object.assign(document.createElement('th'), {textContent: h})); t.append(head);
+    const row = (name, rem, plan, av, cls) => {
+      const tr = document.createElement('tr'); if (cls) tr.className = cls;
+      tr.append(Object.assign(document.createElement('td'), {textContent: name}), Object.assign(document.createElement('td'), {textContent: rem, className: 'en-hr-n'}),
+        Object.assign(document.createElement('td'), {textContent: plan ? '−' + plan : '–', className: 'en-hr-n en-plan'}),
+        Object.assign(document.createElement('td'), {textContent: av, className: 'en-hr-n en-hr-rem ' + (av < 0 ? 'en-r0' : av === 0 ? 'en-r0' : av <= 1 ? 'en-r1' : 'en-r2')}));
+      t.append(tr);
+    };
+    for (const r of rep.remainingNow) row(r.name, r.remaining, r.planned, r.available);
+    row('Total', rep.totalRemaining, rep.totalPlanned, rep.totalAvailable, 'en-total');
     return t;
   }
   function download(name, rows) {
@@ -496,7 +521,7 @@
     const rep = hrReport(), host = mk('div', 'en-print-host'); host.id = 'en-print';
     host.append(mk('h1', null, 'Home leave tickets – overview for confirmation'), mk('p', null, 'Status as of ' + date(today()) + (S.mode === 'demo' ? ' (demo data)' : '')),
       mk('h2', null, 'Remaining tickets'), confirmEl(rep), mk('p', null, 'Please confirm that the remaining tickets above match your records.'));
-    for (const b of rep.blocks) {host.append(hrBlockEl(b)); const n = hrItemsEl(b); if (n) host.append(n);}
+    for (const b of rep.blocks) host.append(hrBlockEl(b));
     for (const n of hrNotes(rep)) host.append(mk('p', 'en-fn', n));
     document.body.append(host); document.body.classList.add('en-printing');
     const done = () => {document.body.classList.remove('en-printing'); host.remove(); window.removeEventListener('afterprint', done);};
@@ -512,7 +537,7 @@
       btn('Download ticket details (CSV)', '', () => download('entitlement-tickets.csv', ticketRows())));
     box.append(s);
     const conf = mk('div', 'en-section'); conf.append(mk('h3', null, 'Remaining tickets as of ' + date(today())), confirmEl(rep),
-      mk('p', 'en-note', 'To confirm: the remaining tickets above match the employer\'s records.'));
+      mk('p', 'en-note', 'To confirm: the remaining tickets above match the employer\'s records. Planned = tickets the family still expects to use (an assumption, set in Rules); Available to use = remaining − planned.'));
     box.append(conf);
     for (const b of rep.blocks) {const w = mk('div', 'en-section'); w.append(hrBlockEl(b, true)); box.append(w);}
     for (const n of hrNotes(rep)) box.append(mk('p', 'en-note', n));

@@ -87,5 +87,10 @@ assert.deepEqual([row(2026,'a').tickets,row(2026,'a').used,row(2026,'a').remaini
 assert.equal(rep.totalRemaining,3+6+6+6);
 const it25=rep.blocks.find(b=>b.year===2025).items;                                             // poznámky: jen započítané letenky roku, po měsících
 assert.equal(it25.length,3); assert.ok(it25.every((x,i)=>i===0||x.month>=it25[i-1].month)); assert.ok(it25.every(x=>x.ticket&&x.ticket.status!=='cancelled'));
+const rp=C.hrReport(ppl,gr,tk,'2026-11-18',[{person_id:'a',tickets:2},{person_id:'b',tickets:1},{person_id:'b',tickets:1}]);  // plánované čerpání
+const nowA=rp.remainingNow.find(r=>r.person_id==='a'), nowB=rp.remainingNow.find(r=>r.person_id==='b');
+assert.deepEqual([nowA.remaining,nowA.planned,nowA.available],[3,2,1]); assert.deepEqual([nowB.planned,nowB.available],[2,4]);
+assert.deepEqual([rp.totalRemaining,rp.totalPlanned,rp.totalAvailable],[21,4,17]);
+assert.equal(rep.totalPlanned,0); assert.equal(rep.totalAvailable,rep.totalRemaining);                    // bez plánů beze změny
 assert.equal(C.hrReport(ppl,gr,[{person_id:'zzz',status:'flown',payment_source:'benefit',outbound_date:'2025-01-10'}],'2026-11-18').unassigned,1);
 console.log('OK: všechny testy prošly');
